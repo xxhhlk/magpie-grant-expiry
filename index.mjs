@@ -1,19 +1,25 @@
-// Magpie provider plugin that exposes a DeepSeek granted balance as a dated
-// quota window, so cn-ai/daily-expiry can spend it before it lapses.
+// Magpie provider plugins that expose dated quota windows, so
+// cn-ai/daily-expiry can spend a channel's credit before it lapses.
 //
-// DeepSeek's /user/balance reports how much granted credit is left but never
-// when it lapses. Supply the date through the plugin's options:
+// Two providers share this entry; magpie calls every exported function as a
+// plugin factory, so this module exports exactly the two factories.
 //
-//   magpie plugin options <name> '{"grantedExpiresAt":"2026-11-15 18:33:13"}'
+// DeepSeek: /user/balance reports how much granted credit is left but never
+// when it lapses. Supply the date through the plugin's options.
+// SCNet: a custom provider with no balance endpoint at all.
 //
-// It is also read from auth.metadata.grantedExpiresAt or from the
-// DEEPSEEK_GRANT_EXPIRES_AT environment variable. A bare "yyyy-mm-dd
-// HH:mm:ss" is taken as Beijing local time; a full ISO string is used as-is.
+//   magpie plugin options <name> '{"grantedExpiresAt":"2026-11-15 18:33:13","scnetExpiresAt":"2026-12-13 23:59:59"}'
+//
+// Dates are also read from auth.metadata.<key> or from the
+// DEEPSEEK_GRANT_EXPIRES_AT / SCNET_EXPIRES_AT environment variables.
+// A bare "yyyy-mm-dd HH:mm:ss" is taken as Beijing local time; a full ISO
+// string is used as-is.
 
 import { readFileSync } from "node:fs"
 import { homedir } from "node:os"
 import { join } from "node:path"
 import { buildUsage, expiryOf } from "./usage.mjs"
+import { buildScnetUsage, localKey, scnetExpiryOf } from "./scnet.mjs"
 
 const PROVIDER_ID = "deepseek-grant"
 const PROVIDER_NAME = "DeepSeek 赠金"
@@ -119,6 +125,82 @@ export const DeepSeekGrantPlugin = async (_input, options = {}) => ({
           granted: Number(info.granted_balance) || 0,
           topped: Number(info.topped_up_balance) || 0,
           expiresAt,
+          now: Date.now(),
+        }),
+        signIn: "kept",
+      }
+    },
+  },
+})
+
+// ---- SCNet -----------------------------------------------------------------
+// A custom channel magpie knows nothing about: no balance endpoint, no plan
+// windows. The expiry has to be typed by the operator, just like the
+// DeepSeek grant, and is reported as a dated window so the gateway sees it.
+
+const SCNET_PROVIDER_ID = "scnet-grant"
+const SCNET_SOURCE_ID = "scnet"
+const SCNET_PROVIDER_NAME = "SCNet 活动套餐"
+const SCNET_BASE = "https://api.scnet.cn/api/llm/v1"
+
+const SCNET_MODELS = {
+  "DeepSeek-V4.1-Flash-1017-Event": {
+    name: "DeepSeek-V4.1-Flash-1017-Event",
+    limit: { context: 1000000, output: 131072 },
+    reasoning: true,
+    tool_call: true,
+    variants: { low: {}, medium: {}, high: {}, xhigh: {} },
+  },
+}
+
+export const ScnetGrantPlugin = async (_input, options = {}) => ({
+  config: async (cfg) => {
+    cfg.provider ??= {}
+    cfg.provider[SCNET_PROVIDER_ID] ??= {
+      name: SCNET_PROVIDER_NAME,
+      npm: "@ai-sdk/openai-compatible",
+      api: SCNET_BASE,
+      models: { ...SCNET_MODELS },
+    }
+  },
+
+  auth: {
+    provider: SCNET_PROVIDER_ID,
+    single: true,
+
+    methods: [
+      {
+        type: "api",
+        keyless: true,
+        label: "复用 Magpie 中 scnet 自定义渠道的 API key",
+        authorize: async () => {
+          const key = localKey(SCNET_SOURCE_ID)
+          if (!key) {
+            return {
+              type: "failed",
+              error: "未在 ~/.config/magpie/providers.json 找到 scnet 渠道的 key。",
+            }
+          }
+          return { type: "success", key }
+        },
+      },
+    ],
+
+    async loader(getAuth) {
+      const auth = await getAuth()
+      const key = (typeof auth?.key === "string" && auth.key) || localKey(SCNET_SOURCE_ID)
+      return key ? { baseURL: SCNET_BASE, apiKey: key } : {}
+    },
+
+    async usage(getAuth) {
+      const auth = await getAuth()
+      const key = (typeof auth?.key === "string" && auth.key) || localKey(SCNET_SOURCE_ID)
+      if (!key) {
+        return { error: "没有 SCNet API key，请重新登录", windows: [], signIn: "expired" }
+      }
+      return {
+        ...buildScnetUsage({
+          expiresAt: scnetExpiryOf(options, auth),
           now: Date.now(),
         }),
         signIn: "kept",
