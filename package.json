@@ -1,0 +1,27 @@
+{
+  "name": "magpie-deepseek-grant",
+  "version": "0.1.0",
+  "description": "Magpie provider plugin that dates a DeepSeek granted balance for cn-ai/daily-expiry routing",
+  "type": "module",
+  "main": "./index.mjs",
+  "exports": "./index.mjs",
+  "files": [
+    "index.mjs",
+    "usage.mjs"
+  ],
+  "scripts": {
+    "test": "node --test"
+  },
+  "keywords": [
+    "opencode",
+    "opencode-plugin",
+    "magpie",
+    "deepseek"
+  ],
+  "license": "MIT",
+  "magpie": {
+    "options": {
+      "grantedExpiresAt": ""
+    }
+  }
+}
