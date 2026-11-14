@@ -149,6 +149,12 @@ const SCNET_MODELS = {
     limit: { context: 1000000, output: 131072 },
     reasoning: true,
     tool_call: true,
+    // Verified 2026-11-14: the endpoint reads images natively (a bare PNG came
+    // back described correctly, prompt tokens 40 -> 221). Without this magpie
+    // treats the model as text-only and routes the group's images through the
+    // describing model instead.
+    attachment: true,
+    modalities: { input: ["text", "image"], output: ["text"] },
     variants: { low: {}, medium: {}, high: {}, xhigh: {} },
   },
 }

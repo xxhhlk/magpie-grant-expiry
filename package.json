@@ -1,6 +1,6 @@
 {
   "name": "magpie-grant-expiry",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "description": "Magpie provider plugins that date DeepSeek grants and SCNet plans for cn-ai/daily-expiry routing",
   "type": "module",
   "main": "./index.mjs",
