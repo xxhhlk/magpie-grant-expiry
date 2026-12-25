@@ -1,5 +1,9 @@
 # magpie-grant-expiry
 
+<!-- no-claude-badge:start -->
+[![Anthropic Claude: Opted Out](https://img.shields.io/badge/Anthropic_Claude-Opted_Out-dc2626.svg)](./CLAUDE.md)
+<!-- no-claude-badge:end -->
+
 为 [Magpie](https://usemagpie.ai/) 提供带有效期的 DeepSeek 赠金与 SCNet 活动套餐渠道，配合 `cn-ai/daily-expiry` 路由策略，使即将到期的额度有机会优先使用，避免在仍有活动额度时过早消耗普通充值余额。
 
 ## 支持的渠道
